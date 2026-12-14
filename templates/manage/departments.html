@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block crumbs %}<nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Home</a></li><li class="breadcrumb-item active">Departments</li></ol></nav>{% endblock %}
+{% block content %}
+<div class="row g-3"><div class="col-lg-4"><div class="card"><div class="card-header">Add department</div><div class="card-body">
+<form method="post" novalidate>{% csrf_token %}{% include "_field.html" with f=form.name %}{% include "_field.html" with f=form.code %}<button class="btn btn-primary">Add</button></form></div></div></div>
+<div class="col-lg-8"><div class="card"><div class="table-responsive"><table class="table mb-0 align-middle"><thead><tr><th>Name</th><th>Code</th><th>Employees</th><th></th></tr></thead><tbody>
+{% for d in depts %}<tr><td>{{ d.name }}</td><td>{{ d.code|default:"-" }}</td><td>{{ d.users.count }}</td><td class="text-end">
+<form method="post" action="{% url 'department_delete' d.pk %}" data-confirm="Delete department {{ d.name }}?">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Delete</button></form></td></tr>
+{% empty %}<tr><td colspan="4">{% include "_empty.html" with icon="diagram-3" text="No departments yet." %}</td></tr>{% endfor %}</tbody></table></div></div></div></div>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}{% load vgp %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>{% endblock %}
+{% block content %}
+{% with r=user.role %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <div><h4 class="mb-0" style="color:var(--navy)">Welcome, {{ user.name }}</h4>
+  <div class="text-muted small">{{ user.role_label }} dashboard</div></div>
+  <div class="d-flex gap-2 mt-2 mt-md-0">
+    {% if r != 'guard' %}<a class="btn btn-primary" href="{% url 'visitor_new' %}"><i class="bi bi-person-plus"></i> Register</a>{% endif %}
+    {% if r == 'admin' or r == 'receptionist' %}<a class="btn btn-outline-primary" href="{% url 'visitor_walkin' %}"><i class="bi bi-door-open"></i> Walk-in</a>{% endif %}
+    {% if r == 'admin' or r == 'host' %}<a class="btn btn-outline-primary" href="{% url 'approval_inbox' %}"><i class="bi bi-inbox"></i> Approvals</a>{% endif %}
+    {% if r == 'admin' or r == 'guard' or r == 'receptionist' and gate_allowed %}<a class="btn btn-outline-primary" href="{% url 'gate_verify' %}"><i class="bi bi-qr-code-scan"></i> Verify pass</a>{% endif %}
+  </div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-people"></i></div><div><div class="stat-value">{{ stats.total_today }}</div><div class="stat-label">Total visitors today</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-calendar-check"></i></div><div><div class="stat-value">{{ stats.expected }}</div><div class="stat-label">Expected today</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-building-check"></i></div><div><div class="stat-value">{{ stats.inside }}</div><div class="stat-label">Currently inside</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-box-arrow-right"></i></div><div><div class="stat-value">{{ stats.checked_out }}</div><div class="stat-label">Checked out today</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-hourglass-split"></i></div><div><div class="stat-value">{{ stats.pending }}</div><div class="stat-label">Pending approvals</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-x-octagon"></i></div><div><div class="stat-value">{{ stats.rejected }}</div><div class="stat-label">Rejected (30d)</div></div></div></div>
+</div>
+{% if pending_for_me %}<div class="alert alert-warning d-flex justify-content-between align-items-center"><span><i class="bi bi-bell"></i> {{ pending_for_me|length }} request(s) awaiting approval.</span><a class="btn btn-sm btn-warning" href="{% url 'approval_inbox' %}">Review</a></div>{% endif %}
+{% if r != 'guard' %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-5"><div class="card h-100"><div class="card-header">Daily trend (14 days)</div><div class="card-body"><canvas id="cDaily" height="200"></canvas></div></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header">Monthly trend</div><div class="card-body"><canvas id="cMonthly" height="240"></canvas></div></div></div>
+  <div class="col-lg-3"><div class="card h-100"><div class="card-header">By department (30d)</div><div class="card-body">
+    {% if dept.labels %}<canvas id="cDept" height="240"></canvas>{% else %}{% include "_empty.html" with icon="pie-chart" text="No data yet." %}{% endif %}</div></div></div>
+</div>
+{% endif %}
+<div class="row g-3">
+  <div class="col-lg-7"><div class="card"><div class="card-header">Recent visit requests</div><div class="table-responsive">
+  <table class="table table-hover mb-0 align-middle"><thead><tr><th>Request</th><th>Visitor</th><th>Host</th><th>Date</th><th>Status</th></tr></thead><tbody>
+  {% for q in recent %}<tr><td>{% if r != 'guard' %}<a href="{% url 'visitor_detail' q.pk %}">{{ q.request_no }}</a>{% else %}{{ q.request_no }}{% endif %}</td>
+    <td>{{ q.visitor.full_name }}</td><td>{{ q.host.name }}</td><td>{{ q.visit_date|date:"d M Y" }}</td><td>{% badge q.approval_status %} {% badge q.visit_status %}</td></tr>
+  {% empty %}<tr><td colspan="5">{% include "_empty.html" with icon="inbox" text="No visits yet." %}</td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-lg-5"><div class="card"><div class="card-header">Recent gate activity</div><ul class="list-group list-group-flush">
+  {% for l in recent_logs %}<li class="list-group-item small"><b>{{ l.request.visitor.full_name }}</b> {% if l.exit_time %}left at {{ l.exit_time|date:"H:i" }}{% else %}entered at {{ l.entry_time|date:"H:i" }}{% endif %} <span class="text-muted">· {{ l.request.host.name }}</span></li>
+  {% empty %}<li class="list-group-item">{% include "_empty.html" with icon="door-closed" text="No gate activity." %}</li>{% endfor %}</ul></div></div>
+</div>
+{% endwith %}
+{% endblock %}
+{% block scripts %}
+{% if user.role != 'guard' %}
+{{ daily|json_script:"d-daily" }}{{ monthly|json_script:"d-monthly" }}{{ dept|json_script:"d-dept" }}
+<script>
+const teal='#149B91', navy='#17324D', J=id=>JSON.parse(document.getElementById(id).textContent);
+const d=J('d-daily'), m=J('d-monthly'), p=J('d-dept');
+new Chart(document.getElementById('cDaily'),{type:'line',data:{labels:d.labels,datasets:[{label:'Visitors',data:d.data,borderColor:teal,backgroundColor:'rgba(20,155,145,.15)',fill:true,tension:.3}]},options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+new Chart(document.getElementById('cMonthly'),{type:'bar',data:{labels:m.labels,datasets:[{label:'Visitors',data:m.data,backgroundColor:navy}]},options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+if(p.labels.length){new Chart(document.getElementById('cDept'),{type:'doughnut',data:{labels:p.labels,datasets:[{data:p.data,backgroundColor:[navy,teal,'#5B8DB8','#8FD3CC','#F2B544','#C96A6A']}]},options:{plugins:{legend:{position:'bottom'}}}});}
+</script>{% endif %}
+{% endblock %}

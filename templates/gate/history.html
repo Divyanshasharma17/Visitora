@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block crumbs %}<nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Home</a></li><li class="breadcrumb-item active">Entry/Exit history</li></ol></nav>{% endblock %}
+{% block content %}
+<div class="card"><div class="card-header d-flex justify-content-between">Entry / exit history
+ <form class="d-flex gap-2" method="get"><input name="q" class="form-control form-control-sm" placeholder="Visitor or request no" value="{{ request.GET.q }}"><button class="btn btn-sm btn-outline-primary">Search</button></form></div>
+<div class="table-responsive"><table class="table table-hover mb-0 align-middle">
+<thead><tr><th>Visitor</th><th>Request</th><th>Entry</th><th>Exit</th><th>Duration</th><th>Guard</th><th>Notes</th><th></th></tr></thead><tbody>
+{% for l in pg %}<tr><td>{{ l.request.visitor.full_name }}</td><td>{{ l.request.request_no }}</td><td>{{ l.entry_time|date:"d M Y, H:i" }}</td><td>{{ l.exit_time|date:"d M Y, H:i"|default:"-" }}</td>
+<td>{% if l.duration_minutes is not None %}{{ l.duration_minutes }} min{% else %}-{% endif %}</td><td>{{ l.entry_guard.name|default:"-" }}</td>
+<td class="small text-muted">{% if l.correction_reason %}Corrected: {{ l.correction_reason }}{% endif %}</td>
+<td>{% if user.role == 'admin' %}<button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#c{{ l.pk }}">Correct</button>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="8">{% include "_empty.html" with icon="clock-history" text="No entries recorded." %}</td></tr>{% endfor %}</tbody></table></div></div>{% include "_pager.html" %}
+{% if user.role == 'admin' %}{% for l in pg %}
+<div class="modal fade" id="c{{ l.pk }}" tabindex="-1"><div class="modal-dialog"><form class="modal-content" method="post" action="{% url 'gate_correct' l.request_id %}">{% csrf_token %}
+ <div class="modal-header"><h5 class="modal-title">Correct record</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+ <div class="modal-body"><label class="form-label">Entry time</label><input type="datetime-local" name="entry_time" class="form-control mb-2" value="{{ l.entry_time|date:'Y-m-d\TH:i' }}">
+ <label class="form-label">Exit time</label><input type="datetime-local" name="exit_time" class="form-control mb-2" value="{{ l.exit_time|date:'Y-m-d\TH:i' }}">
+ <label class="form-label">Reason (required)</label><input name="reason" class="form-control" required minlength="5"></div>
+ <div class="modal-footer"><button class="btn btn-primary">Save correction</button></div></form></div></div>{% endfor %}{% endif %}
+{% endblock %}

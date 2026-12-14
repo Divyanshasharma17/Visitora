@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block crumbs %}<nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Home</a></li><li class="breadcrumb-item"><a href="{% url 'visitor_list' %}">Visitors</a></li><li class="breadcrumb-item active">{{ title }}</li></ol></nav>{% endblock %}
+{% block content %}
+<form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors.0 }}</div>{% endif %}
+<div class="row g-3">
+ <div class="col-lg-6"><div class="card"><div class="card-header">Visitor details</div><div class="card-body">
+   {% include "_field.html" with f=form.full_name %}{% include "_field.html" with f=form.mobile %}{% include "_field.html" with f=form.email %}
+   {% include "_field.html" with f=form.company %}{% include "_field.html" with f=form.category %}{% include "_field.html" with f=form.photo %}
+   {% include "_field.html" with f=form.vehicle_no %}{% include "_field.html" with f=form.document_ref %}
+ </div></div></div>
+ <div class="col-lg-6"><div class="card"><div class="card-header">Visit details</div><div class="card-body">
+   {% if user.role == 'host' %}<div class="mb-3"><label class="form-label">Person to meet</label><input class="form-control" value="{{ user.name }}" disabled></div>
+   {% else %}{% include "_field.html" with f=form.host %}{% endif %}
+   {% include "_field.html" with f=form.department %}{% include "_field.html" with f=form.purpose %}
+   {% if walkin %}<div class="mb-3"><label class="form-label">Visit date</label><input class="form-control" value="Today" disabled></div>{% else %}{% include "_field.html" with f=form.visit_date %}{% endif %}
+   <div class="row"><div class="col">{% include "_field.html" with f=form.expected_arrival %}</div><div class="col">{% include "_field.html" with f=form.expected_departure %}</div></div>
+   {% include "_field.html" with f=form.companions %}{% include "_field.html" with f=form.group_members %}
+ </div></div></div>
+</div>
+<div class="card mt-3"><div class="card-body">{% include "_field.html" with f=form.consent %}
+  <div class="d-flex gap-2">
+   {% if walkin %}<button name="action" value="submit" class="btn btn-primary">Register walk-in</button>
+   {% else %}<button name="action" value="submit" class="btn btn-primary">Save &amp; submit for approval</button><button name="action" value="draft" class="btn btn-outline-primary">Save as draft</button>{% endif %}
+   <a href="{% url 'visitor_list' %}" class="btn btn-light">Cancel</a></div></div></div>
+</form>
+{% endblock %}

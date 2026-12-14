@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block crumbs %}<nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Home</a></li><li class="breadcrumb-item active">Notifications</li></ol></nav>{% endblock %}
+{% block content %}
+<div class="card"><div class="card-header d-flex justify-content-between">Notifications
+  <form method="post" action="{% url 'notifications_read_all' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Mark all read</button></form></div>
+<div class="list-group list-group-flush">
+{% for n in pg %}<a class="list-group-item list-group-item-action {% if not n.is_read %}fw-semibold{% endif %}" href="{% url 'notification_open' n.pk %}">{{ n.message }}<div class="small text-muted">{{ n.created_at|date:"d M Y, H:i" }}</div></a>
+{% empty %}{% include "_empty.html" with icon="bell-slash" text="You have no notifications." %}{% endfor %}
+</div></div>{% include "_pager.html" %}
+{% endblock %}

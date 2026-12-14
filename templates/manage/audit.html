@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block crumbs %}<nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Home</a></li><li class="breadcrumb-item active">Audit logs</li></ol></nav>{% endblock %}
+{% block content %}
+<div class="card"><div class="card-header">Audit log</div><div class="card-body border-bottom"><form class="row g-2" method="get">
+<div class="col-md-4"><select name="action" class="form-select"><option value="">All actions</option>{% for a in actions %}<option {% if request.GET.action == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+<div class="col-md-4"><input name="q" class="form-control" placeholder="Actor name" value="{{ request.GET.q }}"></div><div class="col-md-2"><button class="btn btn-outline-primary w-100">Filter</button></div></form></div>
+<div class="table-responsive"><table class="table table-sm table-hover mb-0 align-middle small"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th><th>IP</th></tr></thead><tbody>
+{% for a in pg %}<tr><td class="text-nowrap">{{ a.created_at|date:"d M Y H:i:s" }}</td><td>{{ a.actor.name|default:"system / anonymous" }}</td><td><code>{{ a.action }}</code></td>
+<td>{{ a.target_type }} {{ a.target_id|default:"" }}</td><td class="text-muted">{{ a.details|default:"" }}</td><td>{{ a.ip_address }}</td></tr>
+{% empty %}<tr><td colspan="6">{% include "_empty.html" with icon="journal" text="No audit entries." %}</td></tr>{% endfor %}</tbody></table></div></div>{% include "_pager.html" %}
+{% endblock %}

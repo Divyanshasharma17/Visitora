@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% load vgp %}
+{% block crumbs %}<nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Home</a></li><li class="breadcrumb-item active">Approvals</li></ol></nav>{% endblock %}
+{% block content %}
+<ul class="nav nav-pills mb-3"><li class="nav-item"><a class="nav-link {% if tab == 'pending' %}active{% endif %}" href="?tab=pending">Pending</a></li>
+<li class="nav-item"><a class="nav-link {% if tab != 'pending' %}active{% endif %}" href="?tab=history">Decided</a></li></ul>
+<div class="card"><div class="table-responsive"><table class="table table-hover mb-0 align-middle">
+<thead><tr><th>Request</th><th>Visitor</th><th>Date</th><th>Purpose</th><th>Status</th><th class="text-end">Action</th></tr></thead><tbody>
+{% for q in pg %}<tr><td><a href="{% url 'visitor_detail' q.pk %}">{{ q.request_no }}</a></td>
+<td>{{ q.visitor.full_name }}<div class="small text-muted">{{ q.visitor.company }} · host {{ q.host.name }}</div></td>
+<td>{{ q.visit_date|date:"d M Y" }}<div class="small text-muted">{{ q.expected_arrival|time:"H:i" }}</div></td><td class="text-truncate" style="max-width:200px">{{ q.purpose }}</td>
+<td>{% badge q.approval_status %}</td>
+<td class="text-end">{% if q.approval_status == 'pending' %}<button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#m{{ q.pk }}a">Approve</button> <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#m{{ q.pk }}r">Reject</button>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6">{% include "_empty.html" with icon="check2-circle" text="Nothing here. You are all caught up." %}</td></tr>{% endfor %}</tbody></table></div></div>{% include "_pager.html" %}
+{% for q in pg %}{% if q.approval_status == 'pending' %}
+<div class="modal fade" id="m{{ q.pk }}a" tabindex="-1"><div class="modal-dialog"><form class="modal-content" method="post" action="{% url 'approval_decide' q.pk %}">{% csrf_token %}<input type="hidden" name="decision" value="approved">
+ <div class="modal-header"><h5 class="modal-title">Approve {{ q.visitor.full_name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+ <div class="modal-body"><label class="form-label">Comments</label><textarea name="comments" class="form-control" rows="3"></textarea></div><div class="modal-footer"><button class="btn btn-success">Approve</button></div></form></div></div>
+<div class="modal fade" id="m{{ q.pk }}r" tabindex="-1"><div class="modal-dialog"><form class="modal-content" method="post" action="{% url 'approval_decide' q.pk %}">{% csrf_token %}<input type="hidden" name="decision" value="rejected">
+ <div class="modal-header"><h5 class="modal-title">Reject {{ q.visitor.full_name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+ <div class="modal-body"><label class="form-label">Reason (required)</label><textarea name="comments" class="form-control" rows="3" required></textarea></div><div class="modal-footer"><button class="btn btn-danger">Reject</button></div></form></div></div>
+{% endif %}{% endfor %}
+{% endblock %}

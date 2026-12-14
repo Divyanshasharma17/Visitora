@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% load vgp %}
+{% block crumbs %}<nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Home</a></li><li class="breadcrumb-item"><a href="{% url 'visitor_list' %}">Visitors</a></li><li class="breadcrumb-item active">{{ req.request_no }}</li></ol></nav>{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+ <h4 class="mb-0" style="color:var(--navy)">{{ req.request_no }} {% badge req.approval_status %} {% badge req.visit_status %}</h4>
+ <div class="d-flex flex-wrap gap-2">
+  {% if req.approval_status == 'draft' %}<form method="post" action="{% url 'visitor_submit' req.pk %}">{% csrf_token %}<button class="btn btn-primary">Submit for approval</button></form>{% endif %}
+  {% if req.approval_status == 'draft' or req.approval_status == 'pending' %}<a class="btn btn-outline-primary" href="{% url 'visitor_edit' req.pk %}">Edit</a>{% endif %}
+  {% if req.gate_pass %}<a class="btn btn-outline-primary" href="{% url 'pass_view' req.pk %}"><i class="bi bi-qr-code"></i> Gate pass</a>{% endif %}
+  {% if req.approval_status == 'pending' and user.role == 'admin' or req.approval_status == 'pending' and req.host_id == user.pk %}
+   <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#approveModal">Approve</button>
+   <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#rejectModal">Reject</button>{% endif %}
+  {% if req.visit_status == 'scheduled' and req.approval_status != 'rejected' and req.approval_status != 'cancelled' %}
+   <form method="post" action="{% url 'visitor_cancel' req.pk %}" data-confirm="Cancel this visit? Any gate pass will be revoked.">{% csrf_token %}<input type="hidden" name="reason" value="Cancelled by {{ user.name }}"><button class="btn btn-outline-danger">Cancel visit</button></form>{% endif %}
+ </div></div>
+<div class="row g-3">
+ <div class="col-lg-6"><div class="card h-100"><div class="card-header">Visitor</div><div class="card-body">
+  <div class="d-flex gap-3">{% if req.visitor.photo_filename %}<img src="{% url 'visitor_photo' req.visitor.photo_filename %}" class="rounded" style="width:90px;height:90px;object-fit:cover" alt="Visitor">{% endif %}
+  <div><h5 class="mb-1">{{ req.visitor.full_name }}</h5><div>{{ req.visitor.company|default:"-" }}</div><div class="text-muted">{{ req.visitor.mobile }} {{ req.visitor.email }}</div></div></div>
+  <hr><dl class="row mb-0 small"><dt class="col-5">Category</dt><dd class="col-7">{{ req.category }}</dd>
+  <dt class="col-5">Companions</dt><dd class="col-7">{{ req.companions }}</dd>
+  {% if req.group_members %}<dt class="col-5">Group members</dt><dd class="col-7" style="white-space:pre-line">{{ req.group_members }}</dd>{% endif %}
+  <dt class="col-5">Vehicle</dt><dd class="col-7">{{ req.vehicle_no|default:"-" }}</dd><dt class="col-5">Document ref.</dt><dd class="col-7">{{ req.document_ref|default:"-" }}</dd></dl></div></div></div>
+ <div class="col-lg-6"><div class="card h-100"><div class="card-header">Visit</div><div class="card-body"><dl class="row mb-0 small">
+  <dt class="col-5">Host</dt><dd class="col-7">{{ req.host.name }}</dd><dt class="col-5">Department</dt><dd class="col-7">{{ req.department.name }}</dd>
+  <dt class="col-5">Date</dt><dd class="col-7">{{ req.visit_date|date:"d M Y" }}</dd><dt class="col-5">Expected</dt><dd class="col-7">{{ req.expected_arrival|time:"H:i" }} – {{ req.expected_departure|time:"H:i" }}</dd>
+  <dt class="col-5">Purpose</dt><dd class="col-7">{{ req.purpose }}</dd><dt class="col-5">Type</dt><dd class="col-7">{% if req.is_walkin %}Walk-in{% else %}Pre-registered{% endif %}</dd>
+  <dt class="col-5">Created by</dt><dd class="col-7">{{ req.created_by.name }} · {{ req.created_at|date:"d M Y, H:i" }}</dd>
+  {% if req.cancel_reason %}<dt class="col-5">Cancel reason</dt><dd class="col-7">{{ req.cancel_reason }}</dd>{% endif %}
+  {% if req.log %}<dt class="col-5">Entry</dt><dd class="col-7">{{ req.log.entry_time|date:"d M Y, H:i" }}</dd><dt class="col-5">Exit</dt><dd class="col-7">{{ req.log.exit_time|date:"d M Y, H:i"|default:"-" }}</dd>{% endif %}
+ </dl></div></div></div>
+ <div class="col-12"><div class="card"><div class="card-header">Approval history</div><ul class="list-group list-group-flush">
+  {% for a in req.approvals.all %}<li class="list-group-item small">{% badge a.decision %} by <b>{% if a.approver %}{{ a.approver.name }}{% else %}System policy{% endif %}</b> · {{ a.decided_at|date:"d M Y, H:i" }}{% if a.comments %}<br><span class="text-muted">“{{ a.comments }}”</span>{% endif %}</li>
+  {% empty %}<li class="list-group-item text-muted small">No decisions recorded yet.</li>{% endfor %}</ul></div></div>
+</div>
+{% if req.approval_status == 'pending' %}{% if user.role == 'admin' or req.host_id == user.pk %}
+<div class="modal fade" id="approveModal" tabindex="-1"><div class="modal-dialog"><form class="modal-content" method="post" action="{% url 'approval_decide' req.pk %}">{% csrf_token %}
+ <input type="hidden" name="decision" value="approved"><input type="hidden" name="next" value="{% url 'visitor_detail' req.pk %}">
+ <div class="modal-header"><h5 class="modal-title">Approve visit</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+ <div class="modal-body"><label class="form-label">Comments</label><textarea name="comments" class="form-control" rows="3"></textarea></div>
+ <div class="modal-footer"><button class="btn btn-success">Approve</button></div></form></div></div>
+<div class="modal fade" id="rejectModal" tabindex="-1"><div class="modal-dialog"><form class="modal-content" method="post" action="{% url 'approval_decide' req.pk %}">{% csrf_token %}
+ <input type="hidden" name="decision" value="rejected"><input type="hidden" name="next" value="{% url 'visitor_detail' req.pk %}">
+ <div class="modal-header"><h5 class="modal-title">Reject visit</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+ <div class="modal-body"><label class="form-label">Reason (required)</label><textarea name="comments" class="form-control" rows="3" required></textarea></div>
+ <div class="modal-footer"><button class="btn btn-danger">Reject</button></div></form></div></div>
+{% endif %}{% endif %}
+{% endblock %}
